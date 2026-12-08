@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 
 import httpx
 import websockets
@@ -19,8 +20,8 @@ from starlette.background import BackgroundTask
 
 log = logging.getLogger("sentry.crossbench")
 
-CB_ORIGIN = "http://127.0.0.1:4000"
-CB_WS = "ws://127.0.0.1:4000/ws"
+CB_ORIGIN = os.environ.get("SENTRY_CROSSBENCH_ORIGIN", "http://127.0.0.1:4000").rstrip("/")
+CB_WS = CB_ORIGIN.replace("http://", "ws://").replace("https://", "wss://") + "/ws"
 
 # Session signing key, injected by main.py at startup (WS handshakes carry
 # the same session cookie as HTTP requests).

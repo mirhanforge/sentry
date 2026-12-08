@@ -12,6 +12,29 @@ backend, zero heavyweight dependencies — no Nmap, no Scapy, no root required.
 > [Disclaimer](#disclaimer) and [License](#license) for the full terms —
 > including that Sentry is **not for resale or corporate use**.
 
+## Who this is for
+
+You run a homelab or small self-hosted stack — a few Linux boxes, maybe a
+Windows machine, possibly a local LLM/GPU node — and you want **one
+lightweight tool** that answers: *what's vulnerable, what needs patching,
+is anything degrading?* Sentry is agentless (SSH/WinRM — no daemons on
+targets), pure Python (no Nmap, no Scapy, no root, no multi-container
+stack), and it bundles fleet CVE checks, disk SMART wear trends, patch
+management and local AI-inference/GPU observability in a single FastAPI
+app.
+
+It is **not** an enterprise Nessus/Tenable/Guardium replacement — it's a
+personal-scale tool for infrastructure you own (see the authorization
+notice above).
+
+## License at a glance
+
+**SPEL-1.0** — free for **personal, educational, homelab and evaluation**
+use. **No resale, no commercial or corporate use, no malicious use.**
+Comes with **no warranty and no liability**. A plain-English summary sits
+at the top of the [LICENSE](LICENSE); the numbered terms below it are the
+binding text.
+
 ## Capabilities
 
 - **Multi-target scans (Network Scan)** — hostnames, IPs and CIDRs (e.g.
@@ -35,7 +58,8 @@ backend, zero heavyweight dependencies — no Nmap, no Scapy, no root required.
     Redis / Docker API / Memcached / Elasticsearch / Kubernetes API,
     dangerous HTTP methods, directory listing, missing security headers.
 - **Credentialed (authenticated) auditing** — SSH (Linux/macOS/BSD) and WinRM
-  (Windows) logins added to any scan:
+  (Windows) logins added to any scan; stored credentials are **encrypted at
+  rest** (Fernet AEAD, keyed by `SENTRY_MASTER_KEY` or a generated key file):
   - **patch weaknesses** — Windows hotfix KB analysis (MS17-010 EternalBlue,
     BlueKeep, general "not patched since June 2021" lag check, EOL Windows
     versions), Linux package-CVE signatures (sudo Baron Samedit/PwnKit,
@@ -155,6 +179,18 @@ backend, zero heavyweight dependencies — no Nmap, no Scapy, no root required.
   across the fleet, so a dying disk announces itself before it dies.
 
 ## Quick start
+
+### Docker (recommended)
+
+```bash
+docker compose up -d          # UI on https://localhost:8377
+```
+
+Set the SENTRY_MASTER_KEY environment variable in your shell (or a `.env` file) so stored
+SSH/WinRM credentials are encrypted with your own passphrase; without it
+Sentry generates a key file inside the data volume. See `docker-compose.yml`.
+
+### From source
 
 ```bash
 cd sentry
@@ -310,6 +346,9 @@ never from the UI. Optional overrides: `SENTRY_LLM_ENGINES` (JSON file),
 Note: PVE 9.2 returns 501 for `/stats` and rejects `timeframe=minute` —
 rrddata is queried with `timeframe=hour` (60 s samples).
 
+<details>
+<summary><strong>Configuration reference &amp; API</strong> (click to expand)</summary>
+
 ## Configuration reference
 
 | Env var | Purpose |
@@ -320,7 +359,9 @@ rrddata is queried with `timeframe=hour` (60 s samples).
 | `SENTRY_LLM_ENGINES` | JSON file seeding the inference-engine registry |
 | `SENTRY_PVE_URL` / `SENTRY_PVE_TOKEN` | Proxmox VE API (optional, for VM metrics on engine hosts) |
 | `SENTRY_SSH_USER` | default SSH user for credentialed host actions (default `monitor`) |
-| `CB_HOST` / `CB_PORT` | CrossBench bind (keep `127.0.0.1:4000`) |
+| `SENTRY_MASTER_KEY` | passphrase encrypting stored SSH/WinRM credentials at rest (unset → generated key file in `data/`) |
+| `SENTRY_CROSSBENCH_ORIGIN` | CrossBench server origin for the `/crossbench/` proxy (default `http://127.0.0.1:4000`) |
+| `CB_HOST` / `CB_PORT` | CrossBench bind (default `127.0.0.1:4000`; use `0.0.0.0` inside containers) |
 
 Per-engine API-key env var *names* are configured with each engine entry
 (`key_env` field); the values live only in your environment.
@@ -377,6 +418,8 @@ GET    /api/plugins               signatures
 GET    /api/profiles              port profiles
 GET    /api/stats                 dashboard aggregates
 ```
+
+</details>
 
 ## Disclaimer
 

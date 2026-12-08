@@ -1,0 +1,41 @@
+# Sentry stack — one command:  docker compose up -d
+#
+# Web UI:  https://localhost:8377  (self-signed cert — accept the warning once)
+# Login:   admin / admin  → you will be forced to change it on first login.
+#
+# Recommended: set SENTRY_MASTER_KEY (shell env or .env file) so stored
+# SSH/WinRM credentials are encrypted with YOUR passphrase. Without it,
+# Sentry generates a key file inside the data volume (fine for single-host
+# use, but a lost volume = lost credentials).
+
+services:
+  sentry:
+    build: .
+    ports:
+      - "8377:8377"
+    environment:
+      SENTRY_MASTER_KEY: ${SENTRY_MASTER_KEY:-}
+      # Uncomment when running the CrossBench service below (or your own
+      # CrossBench server elsewhere):
+      # SENTRY_CROSSBENCH_ORIGIN: http://crossbench:4000
+    volumes:
+      - sentry-data:/app/data
+    restart: unless-stopped
+
+  # CrossBench hardware-benchmark hub — OPTIONAL add-on, served by Sentry
+  # same-origin under /crossbench/ once running. Requires the repo's
+  # crossbench/ directory (client assets must be built: cd crossbench &&
+  # npm install && npm run build). Keep it disabled unless you want it.
+  #
+  # crossbench:
+  #   image: node:22-alpine
+  #   working_dir: /crossbench/server
+  #   environment:
+  #     CB_HOST: 0.0.0.0
+  #   volumes:
+  #     - ./crossbench:/crossbench
+  #   command: sh -c "npm install --omit=dev && node index.js"
+  #   restart: unless-stopped
+
+volumes:
+  sentry-data:

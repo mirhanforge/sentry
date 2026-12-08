@@ -2,6 +2,18 @@ Sentry Personal / Evaluation License (SPEL) 1.0
 
 Copyright (c) 2026 the Sentry authors. All rights reserved.
 
+PLAIN-ENGLISH SUMMARY (convenience only — the numbered terms below are the
+binding license text; if they ever conflict, the numbered terms win):
+
+  * You MAY use, study, modify and share Sentry for PERSONAL, EDUCATIONAL,
+    HOMELAB and EVALUATION purposes, as long as copies you redistribute
+    keep this license, the copyright notice and the disclaimers intact.
+  * You may NOT sell Sentry, use it within a company, offer it as a paid
+    service, or use it maliciously or against systems you do not own or
+    are not authorised to test.
+  * Sentry is provided AS-IS: NO WARRANTY, NO LIABILITY — you alone are
+    responsible for how you use it and for any consequences.
+
 1. GRANT OF USE
    You may download, install, run, study, modify and share Sentry for
    PERSONAL, EDUCATIONAL, HOMELAB AND EVALUATION purposes only, provided

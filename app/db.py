@@ -7,6 +7,8 @@ import threading
 import time
 import uuid
 
+from . import secure_store
+
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 
 # llm engine raw samples older than this live only as llm_hourly aggregates
@@ -369,7 +371,7 @@ class DB:
                 "INSERT INTO credentials (id,name,type,host_pattern,port,username,auth,created_at)"
                 " VALUES (?,?,?,?,?,?,?,?)",
                 (cred_id, name, ctype, host_pattern, port, username,
-                 json.dumps(auth), time.time()))
+                 secure_store.encrypt(json.dumps(auth)), time.time()))
             self.conn.commit()
         return cred_id
 
@@ -386,7 +388,7 @@ class DB:
         if not row:
             return None
         cred = dict(row)
-        cred["auth"] = json.loads(cred["auth"])
+        cred["auth"] = json.loads(secure_store.decrypt(cred["auth"]))
         return cred
 
     def delete_cred(self, cred_id: str) -> bool:
