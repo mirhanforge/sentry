@@ -1,0 +1,15 @@
+# runtime data (DB, TLS cert/key, signing key, alert config) — never commit
+data/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+sentry_report_*.html
+.env
+# crossbench sub-app
+crossbench/node_modules/
+crossbench/server/node_modules/
+crossbench/server/data/
+crossbench/dist/
+*.log

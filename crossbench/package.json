@@ -1,0 +1,21 @@
+{
+  "name": "crossbench",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Self-hosted homelab benchmark hub: run CPU/RAM/GPU/network/disk benchmarks over SSH across Proxmox, Linux, firewalls and switches, with history and live monitoring.",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "setup": "npm install && npm --prefix client run build",
+    "dev": "concurrently -n server,client -c blue,magenta \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "node server/index.js"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

@@ -1,0 +1,44 @@
+Sentry Personal / Evaluation License (SPEL) 1.0
+
+Copyright (c) 2026 the Sentry authors. All rights reserved.
+
+1. GRANT OF USE
+   You may download, install, run, study, modify and share Sentry for
+   PERSONAL, EDUCATIONAL, HOMELAB AND EVALUATION purposes only, provided
+   that any copy or modification you redistribute keeps this license, this
+   copyright notice and the accompanying disclaimers intact.
+
+2. NO RESALE — NO COMMERCIAL OR CORPORATE USE
+   You may NOT:
+   - sell Sentry or any part of it, or charge anyone for access to it;
+   - offer Sentry (hosted, distributed or bundled) as a paid service,
+     SaaS or product;
+   - use Sentry inside a corporation, business or other commercial
+     organisation, or on infrastructure they operate;
+   - remove or obscure authorship, licensing or disclaimer notices.
+   No commercial licensing is offered.
+
+3. NO MALICIOUS INTENT
+   You may NOT use Sentry to attack, scan, probe or gain unauthorised
+   access to any computer system, network or service you do not own or
+   do not have explicit written authorisation to test. Unauthorised
+   scanning and probing is illegal in most jurisdictions.
+
+4. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+
+5. NO LIABILITY
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE — including any
+   data loss, service disruption, security incident or damage to the
+   systems you monitor, scan or patch.
+
+6. READ-ONLY BY DESIGN
+   Monitoring, patch-status and CVE features are read-only by design. The
+   only state-changing actions (install updates / pull images) are
+   individually confirmed by the operator in the UI and execute on YOUR
+   infrastructure at YOUR risk.

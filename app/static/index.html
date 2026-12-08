@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentry — Vulnerability Scanner</title>
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="logo">🛡 <b>Sentry</b><span>vulnerability scanner</span></div>
+  <nav>
+    <button data-view="dashboard" class="active">▦ Dashboard</button>
+    <button data-view="newscan">＋ New Scan</button>
+    <button class="navgroup" id="nav-sec" data-views="scans,patches"><span class="caret">▸</span>Security</button>
+    <div class="navsub" id="nav-sec-sub">
+      <button data-view="scans">🗂 Network Scan</button>
+      <button data-view="patches">🩹 Patch Management</button>
+    </div>
+    <button class="navgroup" id="nav-mon" data-views="systems,llm"><span class="caret">▸</span>Monitoring</button>
+    <div class="navsub" id="nav-mon-sub">
+      <button data-view="systems">📈 Systems</button>
+      <button data-view="llm">🧠 AI Inference</button>
+    </div>
+    <button data-view="alerts">🚨 Alerts</button>
+    <button data-view="crossbench">📊 Benchmark</button>
+    <button data-view="creds">🔑 Credentials</button>
+    <button data-view="cves">🔓 CVEs</button>
+    <button data-view="plugins">📚 Signatures</button>
+    <button data-view="users">👥 Users</button>
+  </nav>
+  <div id="userchip" style="display:none;margin-top:auto;padding:.55rem .9rem 0;font-size:.8rem;color:#8b949e">
+    <span id="userchip-name">…</span>
+    <a href="#" id="userchip-logout" style="color:#8b949e;margin-left:.55rem">sign out</a>
+  </div>
+  <div class="legal">
+    Only scan systems you own or have explicit permission to test.
+  </div>
+</aside>
+
+<main id="main">
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" class="view">
+    <h1>Dashboard</h1>
+    <div class="cards" id="stat-cards"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Findings by severity (all scans)</h2>
+        <div id="sev-bars"></div></div>
+      <div class="panel"><h2>Patch status</h2>
+        <div id="dash-patch"></div></div>
+    </div>
+    <div class="panel"><h2>⚠️ Infra issues <span id="infra-note" class="muted" style="font-size:.75rem;font-weight:400"></span></h2><div id="infra-issues"></div></div>
+  </section>
+
+  <!-- NEW SCAN -->
+  <section id="view-newscan" class="view hidden">
+    <h1>New Scan</h1>
+    <form id="scan-form" class="panel form">
+      <label>Scan name <input id="f-name" placeholder="e.g. perimeter-sweep"></label>
+      <label>Targets <textarea id="f-targets" rows="4" placeholder="192.168.1.0/24, scanme.nmap.org, db.internal"></textarea></label>
+      <div class="row">
+        <label>Port profile <select id="f-profile"></select></label>
+        <label>Custom ports <input id="f-custom" placeholder="22,80,443,8000-8100" disabled></label>
+      </div>
+      <details><summary>Advanced</summary>
+        <div class="row">
+          <label>Connect timeout (s) <input id="f-timeout" type="number" step="0.1" value="1.0" min="0.2" max="10"></label>
+          <label>Concurrency <input id="f-conc" type="number" value="800" min="10" max="5000"></label>
+          <label>Max hosts <input id="f-maxhosts" type="number" value="256" min="1" max="1024"></label>
+        </div>
+        <label class="check"><input id="f-probes" type="checkbox" checked> Run active configuration probes (TLS, FTP anon, SNMP, SMBv1, Redis…)</label>
+      </details>
+      <div class="subpanel">
+        <h3>Authenticated audit <span class="muted" style="font-weight:400">(optional)</span></h3>
+        <div id="f-creds" class="muted">No credentials configured — add them under “Credentials” to audit patches, config, users and software.</div>
+      </div>
+      <button class="btn primary" type="submit">Start scan</button>
+      <span id="scan-error" class="err"></span>
+    </form>
+  </section>
+
+  <!-- SCANS LIST -->
+  <section id="view-scans" class="view hidden">
+    <h1>Network Scans</h1>
+    <div class="panel" id="scans-list"></div>
+  </section>
+
+  <!-- SCAN DETAIL -->
+  <section id="view-scan" class="view hidden">
+    <div class="scan-head">
+      <button class="btn" id="back-scans">← Network Scans</button>
+      <h1 id="scan-title"></h1>
+      <div class="grow"></div>
+      <button class="btn" onclick="exportScan('json')">JSON</button>
+      <button class="btn" onclick="exportScan('csv')">CSV</button>
+      <button class="btn" onclick="exportScan('html')">HTML report</button>
+      <button class="btn danger" id="cancel-scan">Cancel</button>
+    </div>
+    <div id="scan-progress" class="panel"></div>
+    <div id="scan-hosts" class="hostcards"></div>
+    <div id="scan-inventory" class="panel hidden">
+      <h2>Inventory <span class="muted" style="font-weight:400">(credentialed audit)</span></h2>
+      <div id="inv-body"></div>
+    </div>
+    <div class="panel">
+      <div class="filterbar">
+        <span class="filter active" data-sev="">All</span>
+        <span class="filter" data-sev="critical">Critical</span>
+        <span class="filter" data-sev="high">High</span>
+        <span class="filter" data-sev="medium">Medium</span>
+        <span class="filter" data-sev="low">Low</span>
+        <span class="filter" data-sev="info">Info</span>
+        <div class="grow"></div>
+        <input id="f-search" placeholder="search findings…">
+      </div>
+      <table id="findings-table"></table>
+    </div>
+  </section>
+
+  <!-- SYSTEMS (live monitoring) -->
+  <section id="view-systems" class="view hidden">
+    <h1>Systems <span class="muted" style="font-weight:400;font-size:.85rem">— live CPU / RAM / temperature / disk monitoring via SSH (read-only)</span></h1>
+    <details class="panel form" id="sys-add-wrap">
+      <summary><b>＋ Monitor a new system</b></summary>
+      <div class="row" style="margin-top:.5rem">
+        <label>Name <input id="s-name" placeholder="myserver"></label>
+        <label>Host <input id="s-host" placeholder="myserver.local / 192.168.1.50"></label>
+        <label>Port <input id="s-port" type="number" value="22"></label>
+        <label>Credential (SSH) <select id="s-cred"></select></label>
+        <button class="btn primary" type="button" id="s-add" style="align-self:end">Add &amp; start</button>
+      </div>
+      <span id="sys-msg" class="err"></span>
+    </details>
+    <div id="systems-grid" class="sysgrid"></div>
+  </section>
+
+  <!-- SYSTEM DETAIL -->
+  <section id="view-sysdetail" class="view hidden">
+    <div class="scan-head">
+      <button class="btn" id="back-systems">← Systems</button>
+      <h1 id="sys-title"></h1>
+      <span id="sys-status" class="badge"></span>
+      <div class="grow"></div>
+      <button class="btn" id="sys-reconnect">Reconnect</button>
+      <button class="btn" id="sys-toggle">Pause</button>
+      <button class="btn danger" id="sys-del">Remove</button>
+    </div>
+    <div id="sys-tiles" class="tiles"></div>
+    <div class="filterbar panel" style="padding:.4rem .7rem">
+      <span class="muted" style="align-self:center">Range:</span>
+      <span class="filter hours active" data-h="1">1h</span>
+      <span class="filter hours" data-h="6">6h</span>
+      <span class="filter hours" data-h="24">24h</span>
+      <span class="filter hours" data-h="168">7d</span>
+      <span class="filter hours" data-h="720">30d</span>
+      <div class="grow"></div>
+      <span class="muted" id="sys-live-note"></span>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>CPU %</h2><canvas id="ch-cpu" height="130"></canvas></div>
+      <div class="panel"><h2>Memory %</h2><canvas id="ch-mem" height="130"></canvas></div>
+      <div class="panel"><h2>Temperatures °C</h2><canvas id="ch-temp" height="130"></canvas></div>
+      <div class="panel"><h2>Network kbit/s</h2><canvas id="ch-net" height="130"></canvas></div>
+    </div>
+    <div class="panel" id="sys-smart">
+      <h2>Disks &amp; SMART <span class="muted" style="font-weight:400" id="smart-ts"></span></h2>
+      <div id="sys-smart-body" class="muted">no SMART snapshot yet</div>
+    </div>
+    <div class="panel" id="sys-sensors">
+      <h2>Sensors (latest sample)</h2>
+      <div id="sys-sensors-body" class="muted">—</div>
+    </div>
+    <div class="panel" id="sys-docker">
+      <h2>Docker <span class="muted" style="font-weight:400" id="docker-ts"></span></h2>
+      <div id="sys-docker-body" class="muted">—</div>
+    </div>
+  </section>
+
+  <!-- PATCHES (OS + Docker update status) -->
+  <section id="view-patches" class="view hidden">
+    <h1>Patch Management <span class="muted" style="font-weight:400;font-size:.85rem">— OS &amp; Docker update status per monitored system</span></h1>
+    <div class="filterbar panel" style="padding:.4rem .7rem">
+      <span class="muted" id="patch-summary">…</span>
+      <div class="grow"></div>
+      <button class="btn" id="patch-check-all" type="button">🔄 Check all now</button>
+      <span class="muted" id="patch-note"></span>
+    </div>
+    <div id="patches-grid" class="sysgrid"></div>
+  </section>
+
+  <!-- CVEs (installed packages vs OSV.dev) -->
+  <section id="view-cves" class="view hidden">
+    <h1>CVEs <span class="muted" style="font-weight:400;font-size:.85rem">— installed packages on monitored systems vs OSV.dev (Debian/Ubuntu)</span></h1>
+    <div class="filterbar panel" style="padding:.4rem .7rem">
+      <span class="muted" id="cve-summary">…</span>
+      <div class="grow"></div>
+      <input id="cve-filter" placeholder="Filter package / CVE / system…" style="max-width:240px">
+      <select id="cve-sev">
+        <option value="">all severities</option>
+        <option value="critical">critical</option>
+        <option value="high">high</option>
+        <option value="medium">medium</option>
+        <option value="low">low</option>
+        <option value="unknown">unknown</option>
+      </select>
+      <button class="btn primary" id="cve-check-now" type="button">🔄 Check now</button>
+    </div>
+    <div class="muted" id="cve-job" style="margin:.4rem 0"></div>
+    <div class="panel" id="cve-table"></div>
+  </section>
+
+  <!-- USERS (access management) -->
+  <section id="view-users" class="view hidden">
+    <h1>Users <span class="muted" style="font-weight:400;font-size:.85rem">— Sentry access: accounts, roles, passwords</span></h1>
+    <div class="panel" id="must-change-banner" style="display:none;border-color:#d29922">
+      <b>⚠️ Change your password</b> — you are signed in with a temporary bootstrap
+      password. Set a new one with “Change my password” below.
+    </div>
+    <div class="panel"><h2>Accounts</h2><div id="users-table"></div></div>
+    <div class="grid2">
+      <div class="panel form"><h2>Add user <span class="muted" style="font-weight:400">(admin)</span></h2>
+        <div class="row"><label>Username <input id="u-new-name" placeholder="lowercase, 2-32 chars"></label></div>
+        <div class="row"><label>New password <input id="u-new-pw" type="password" placeholder="min 8 characters"></label></div>
+        <div class="row"><label>Role <select id="u-new-role"><option value="user">user</option><option value="admin">admin</option></select></label></div>
+        <div class="row"><button class="btn primary" id="u-add" type="button">Add user</button><span id="u-add-msg" style="font-size:.8rem"></span></div>
+      </div>
+      <div class="panel form"><h2>Change my password</h2>
+        <div class="row"><label>New password <input id="u-my-pw" type="password" placeholder="min 8 characters"></label></div>
+        <div class="row"><button class="btn primary" id="u-my-save" type="button">Change password</button><span id="u-my-msg" style="font-size:.8rem"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALERTS (failure notifications) -->
+  <section id="view-alerts" class="view hidden">
+    <h1>Alerts <span class="muted" style="font-weight:400;font-size:.85rem">— host / uptime / docker failures, notified via Telegram</span></h1>
+    <div class="panel form">
+      <div class="row" style="align-items:center">
+        <label class="check"><input type="checkbox" id="al-enabled"> Alerts enabled</label>
+        <label>Repeat reminder while failing (hours)
+          <input id="al-repeat" type="number" min="0.25" step="0.25" value="6" style="width:90px"></label>
+        <button class="btn primary" id="al-save" type="button">Save</button>
+        <button class="btn" id="al-test" type="button">Send test message</button>
+        <span id="al-msg" class="err"></span>
+      </div>
+      <div class="muted" id="al-tg-status">…</div>
+    </div>
+    <div class="panel">
+      <h2>Recent alerts <span class="muted" style="font-weight:400">(30d retention — downtime, reboots, docker daemon &amp; container state changes)</span></h2>
+      <div id="alerts-list"></div>
+    </div>
+  </section>
+
+  <!-- INFERENCE ENGINES -->
+  <section id="view-llm" class="view hidden">
+    <h1 style="display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap">Inference engines <span class="muted" style="font-weight:400;font-size:.85rem">— models, tokens, GPU / CPU / RAM / disk + live side-by-side</span><a href="#" id="eng-add-open" style="margin-left:auto;font-size:.9rem;white-space:nowrap">＋ Add engine</a></h1>
+    <div id="llm-cards" class="sysgrid"></div>
+    <div class="filterbar panel" style="padding:.4rem .7rem">
+      <span class="muted" style="align-self:center">Range:</span>
+      <span class="filter llm-hours active" data-h="1">1h</span>
+      <span class="filter llm-hours" data-h="6">6h</span>
+      <span class="filter llm-hours" data-h="24">24h</span>
+      <span class="filter llm-hours" data-h="168">7d</span>
+      <span class="filter llm-hours" data-h="720">30d</span>
+      <div class="grow"></div>
+      <button class="btn" id="llm-probe-now">⚡ Bench both now</button>
+      <span class="muted" id="llm-live-note"></span>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>tok/s <span class="muted" style="font-weight:400">(idle bench probe)</span></h2><canvas id="llm-toks" height="130"></canvas></div>
+      <div class="panel"><h2>GPU util %</h2><canvas id="llm-gpu" height="130"></canvas></div>
+      <div class="panel"><h2>GPU VRAM %</h2><canvas id="llm-vram" height="130"></canvas></div>
+      <div class="panel"><h2>VM CPU %</h2><canvas id="llm-cpu" height="130"></canvas></div>
+      <div class="panel"><h2>VM RAM %</h2><canvas id="llm-mem" height="130"></canvas></div>
+      <div class="panel"><h2>Disk %</h2><canvas id="llm-disk" height="130"></canvas></div>
+    </div>
+    <div class="panel"><h2>Token usage per hour <span class="muted" style="font-weight:400">(generated / prompt, observed)</span></h2><canvas id="llm-tokenbars" height="130"></canvas></div>
+  </section>
+
+  <!-- CROSSBENCH -->
+  <section id="view-crossbench" class="view hidden">
+    <h1>Benchmark <span class="muted" style="font-weight:400">— hardware benchmarks (sub-application, same origin)</span></h1>
+    <iframe id="cb-frame" title="Benchmark" loading="lazy"></iframe>
+  </section>
+
+  <!-- CREDENTIALS -->
+  <section id="view-creds" class="view hidden">
+    <h1>Credentials</h1>
+    <div class="panel form">
+      <p class="muted">Stored locally (DB file, chmod 600) and used to log into scanned hosts for authenticated audits:
+        patch level (Windows KBs / package CVEs), configuration checks, local users and installed software.
+        SSH → Linux/macOS/BSD · WinRM → Windows (requires <code>winrm quickconfig</code> + Basic or NTLM).</p>
+      <div class="row">
+        <label>Name <input id="c-name" placeholder="linux-box"></label>
+        <label>Type
+          <select id="c-type">
+            <option value="ssh">SSH (Linux / macOS / BSD)</option>
+            <option value="winrm">WinRM (Windows)</option>
+          </select>
+        </label>
+        <label>Port <input id="c-port" type="number" placeholder="22 / 5985"></label>
+      </div>
+      <label>Host pattern(s) <input id="c-pattern" placeholder="192.168.1.*, 10.0.0.5 — empty = every scanned host"></label>
+      <div class="row">
+        <label>Username <input id="c-user" autocomplete="off"></label>
+        <label>Password <input id="c-pass" type="password" autocomplete="off"></label>
+        <label id="c-transport-wrap" class="hidden">Auth
+          <select id="c-transport"><option value="">Basic (plaintext)</option><option value="ntlm">NTLM</option><option value="ssl">HTTPS + Basic</option></select>
+        </label>
+      </div>
+      <label id="c-key-wrap">SSH private key (optional — overrides password)
+        <textarea id="c-key" rows="3" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+      </label>
+      <div class="row" style="align-items:center">
+        <button class="btn primary" type="button" id="c-save">Save credential</button>
+        <label style="flex:2">Test against host <input id="c-testhost" placeholder="192.168.1.10 (after saving)"></label>
+        <button class="btn" type="button" id="c-test">Test connection</button>
+      </div>
+      <span id="cred-msg" class="err"></span>
+    </div>
+    <div class="panel" id="creds-list"></div>
+  </section>
+
+  <!-- PLUGINS -->
+  <section id="view-plugins" class="view hidden">
+    <h1>Signature knowledge base</h1>
+    <div class="panel"><table id="plugins-table"></table></div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="app.js?v=13"></script>
+</body>
+</html>

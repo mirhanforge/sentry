@@ -1,0 +1,19 @@
+services:
+  crossbench:
+    build: .
+    container_name: crossbench
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    # Recommended for the network Map tab: host networking lets ARP/ping see your
+    # real LAN neighbours instead of the Docker bridge. (Comment the ports: block out
+    # and uncomment the next line if you use this.)
+    # network_mode: "host"
+    volumes:
+      # SQLite DB + CrossBench's SSH keypair persist here
+      - ./data:/data
+      # Optional: use existing SSH key files instead of the built-in keypair
+      # - ~/.ssh:/root/.ssh:ro
+    environment:
+      - CB_PORT=4000
+      # - CB_HOST=0.0.0.0

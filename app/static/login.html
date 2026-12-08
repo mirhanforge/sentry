@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentry — sign in</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center;
+         justify-content: center; background: #0d1117; color: #e6edf3;
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .card { width: 360px; background: #161b22; border: 1px solid #30363d;
+          border-radius: 12px; padding: 30px 28px; }
+  .logo { font-size: 1.35rem; font-weight: 700; }
+  .logo span { color: #8b949e; font-weight: 400; font-size: .85rem; margin-left: .5rem; }
+  .sub { color: #8b949e; font-size: .85rem; margin: 6px 0 22px; }
+  label { display: block; font-size: .78rem; color: #8b949e; margin: 14px 0 5px; }
+  input { width: 100%; background: #0d1117; border: 1px solid #30363d;
+          color: #e6edf3; border-radius: 8px; padding: 9px 11px; font-size: .95rem; }
+  input:focus { outline: none; border-color: #2f81f7; }
+  button { width: 100%; margin-top: 20px; background: #238636; color: #fff;
+           border: 1px solid #2ea04366; border-radius: 8px; padding: 9px;
+           font-size: .95rem; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2ea043; }
+  button:disabled { opacity: .6; cursor: default; }
+  .err { color: #f85149; font-size: .82rem; margin-top: 12px; min-height: 1.2em; }
+  .hint { color: #8b949e; font-size: .75rem; margin-top: 18px; }
+</style>
+</head>
+<body>
+  <form class="card" id="f" autocomplete="off">
+    <div class="logo">🛡 Sentry <span>vulnerability scanner</span></div>
+    <div class="sub">Sign in to the lab observability suite.</div>
+    <label for="i-u">Username</label>
+    <input id="i-u" name="username" autocomplete="username" autofocus>
+    <label for="i-p">Password</label>
+    <input id="i-p" name="pw" type="password" autocomplete="current-password">
+    <button type="submit" id="b">Sign in</button>
+    <div class="err" id="err"></div>
+    <div class="hint">Default sign-in is <b>admin / admin</b> — you'll be
+      asked to change the password on first use.</div>
+  </form>
+<script>
+  const f = document.getElementById("f");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("err");
+    const btn = document.getElementById("b");
+    err.textContent = "";
+    btn.disabled = true;
+    try {
+      const r = await fetch("/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: f.username.value.trim(), pw: f.pw.value }),
+      });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.detail || "sign-in failed (" + r.status + ")");
+      }
+      window.location = "/";
+    } catch (ex) {
+      err.textContent = ex.message;
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

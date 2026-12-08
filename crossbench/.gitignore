@@ -1,0 +1,7 @@
+node_modules/
+dist/
+server/data/
+*.log
+data/
+.env
+crossbench-v*.zip
