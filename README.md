@@ -180,7 +180,18 @@ binding text.
 
 ## Quick start
 
-### Docker (recommended)
+### Platform installers (easiest)
+
+- **Linux:** `bash install-linux.sh` — finds or installs Python 3.12+, creates
+  the venv, asks for your credential-encryption passphrase and port, and can
+  register a systemd user service.
+- **Windows:** double-click `install-windows.bat` — the same flow, including
+  automatic Python installation when needed.
+
+Step-by-step instructions for every platform, plus architecture and security
+design notes: **SENTRY-INSTALL-DESIGN.docx** (in this folder).
+
+### Docker
 
 ```bash
 docker compose up -d          # UI on https://localhost:8377

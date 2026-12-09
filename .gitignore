@@ -13,3 +13,5 @@ crossbench/server/node_modules/
 crossbench/server/data/
 crossbench/dist/
 *.log
+# installer-generated settings (may contain the master key)
+sentry.env
