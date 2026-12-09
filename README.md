@@ -6,6 +6,8 @@ AI-inference observability + **CrossBench** hardware benchmarks (merged
 sub-application, see below). Pure Python (stdlib networking + asyncio), FastAPI
 backend, zero heavyweight dependencies — no Nmap, no Scapy, no root required.
 
+![Sentry scan results — severity-rated findings with evidence and fix text](docs/scan-results.png)
+
 > **Authorisation notice** — scanning networks you do not own or are not
 > explicitly permitted to test is illegal in most jurisdictions. Use Sentry
 > only on your own infrastructure, or with written authorisation. See the
@@ -26,6 +28,59 @@ app.
 It is **not** an enterprise Nessus/Tenable/Guardium replacement — it's a
 personal-scale tool for infrastructure you own (see the authorization
 notice above).
+
+## Quick start
+
+### Platform installers (easiest)
+
+- **Linux:** `bash install-linux.sh` — finds or installs Python 3.12+, creates
+  the venv, asks for your credential-encryption passphrase, port and bind
+  address (loopback-only by default), and can register a systemd user service.
+- **Windows:** double-click `install-windows.bat` — the same flow, including
+  automatic Python installation when needed.
+
+Step-by-step instructions for every platform, plus architecture and security
+design notes: **SENTRY-INSTALL-DESIGN.docx** (in this folder).
+
+### Docker
+
+```bash
+docker compose up -d          # UI on https://localhost:8377
+```
+
+Set the SENTRY_MASTER_KEY environment variable in your shell (or a `.env` file) so stored
+SSH/WinRM credentials are encrypted with your own passphrase; without it
+Sentry generates a key file inside the data volume. See `docker-compose.yml`.
+
+### From source
+
+```bash
+cd sentry
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python sentry.py            # UI on https://127.0.0.1:8377
+```
+
+On first start Sentry generates a self-signed TLS certificate (browser will
+warn once — accept it, or point `SENTRY_SSL_CERT`/`SENTRY_SSL_KEY` at real
+certs) and bootstraps the admin account with **admin / admin**, forcing a
+password change on first login — the server refuses every API call except the
+password-change route until that happens.
+
+Two things to know about the login posture: sessions are stateless signed
+cookies, so changing a password does **not** revoke sessions already minted
+with the old one (they expire on their own after 7 days — log out wherever
+you want them gone); and there is no login lockout — PBKDF2 at 200k
+iterations makes each guess expensive, but a determined attacker can keep
+trying, so keep the instance on loopback (the default) or behind your own
+reverse proxy.
+
+Open the UI, click **New Scan**, enter targets (e.g. `scanme.nmap.org`) and
+run. The API is documented at `/docs` (FastAPI OpenAPI).
+
+CLI options: `--host` (default `127.0.0.1` — pass `0.0.0.0` to expose on the
+local network), `--port`, `--reload`. The start scripts and installer read
+`SENTRY_HOST` from `sentry.env` the same way (loopback by default; the
+installer asks about it during setup).
 
 ## License at a glance
 
@@ -177,59 +232,6 @@ binding text.
   trending over time.
 - **Hardware health tracking** — SMART trends, temperatures and disk wear
   across the fleet, so a dying disk announces itself before it dies.
-
-## Quick start
-
-### Platform installers (easiest)
-
-- **Linux:** `bash install-linux.sh` — finds or installs Python 3.12+, creates
-  the venv, asks for your credential-encryption passphrase, port and bind
-  address (loopback-only by default), and can register a systemd user service.
-- **Windows:** double-click `install-windows.bat` — the same flow, including
-  automatic Python installation when needed.
-
-Step-by-step instructions for every platform, plus architecture and security
-design notes: **SENTRY-INSTALL-DESIGN.docx** (in this folder).
-
-### Docker
-
-```bash
-docker compose up -d          # UI on https://localhost:8377
-```
-
-Set the SENTRY_MASTER_KEY environment variable in your shell (or a `.env` file) so stored
-SSH/WinRM credentials are encrypted with your own passphrase; without it
-Sentry generates a key file inside the data volume. See `docker-compose.yml`.
-
-### From source
-
-```bash
-cd sentry
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python sentry.py            # UI on https://127.0.0.1:8377
-```
-
-On first start Sentry generates a self-signed TLS certificate (browser will
-warn once — accept it, or point `SENTRY_SSL_CERT`/`SENTRY_SSL_KEY` at real
-certs) and bootstraps the admin account with **admin / admin**, forcing a
-password change on first login — the server refuses every API call except the
-password-change route until that happens.
-
-Two things to know about the login posture: sessions are stateless signed
-cookies, so changing a password does **not** revoke sessions already minted
-with the old one (they expire on their own after 7 days — log out wherever
-you want them gone); and there is no login lockout — PBKDF2 at 200k
-iterations makes each guess expensive, but a determined attacker can keep
-trying, so keep the instance on loopback (the default) or behind your own
-reverse proxy.
-
-Open the UI, click **New Scan**, enter targets (e.g. `scanme.nmap.org`) and
-run. The API is documented at `/docs` (FastAPI OpenAPI).
-
-CLI options: `--host` (default `127.0.0.1` — pass `0.0.0.0` to expose on the
-local network), `--port`, `--reload`. The start scripts and installer read
-`SENTRY_HOST` from `sentry.env` the same way (loopback by default; the
-installer asks about it during setup).
 
 ### Credentialed scans (SSH / WinRM)
 
