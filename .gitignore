@@ -1,5 +1,7 @@
 # runtime data (DB, TLS cert/key, signing key, alert config) — never commit
 data/
+# demo TLS fixture — generated at runtime by demo/httpsd.py, never commit
+demo/*.pem
 .venv/
 venv/
 __pycache__/
