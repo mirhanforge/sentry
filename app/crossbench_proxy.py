@@ -78,7 +78,10 @@ async def crossbench_http(request: Request, path: str = ""):
         )
         upstream = await _client.send(req, stream=True)
     except httpx.HTTPError as exc:
-        raise HTTPException(502, f"CrossBench server unreachable: {exc}") from exc
+        # Never echo upstream exception text to the client (internals leak);
+        # the detail stays in the server log.
+        log.debug("crossbench upstream error: %s", exc)
+        raise HTTPException(502, "CrossBench server unreachable") from exc
     resp_headers = {k: v for k, v in upstream.headers.items() if k.lower() not in _HOP_BY_HOP}
     return StreamingResponse(
         upstream.aiter_raw(),

@@ -75,7 +75,16 @@ def _http_json(method: str, url: str, headers: dict | None = None,
     if body is not None:
         data = json.dumps(body).encode()
         req.add_header("Content-Type", "application/json")
-    ctx = ssl._create_unverified_context() if url.startswith("https") else None
+    ctx = None
+    if url.startswith("https"):
+        # Scoped trade-off (documented in README): engine/PVE status probes
+        # typically target self-signed HTTPS endpoints on a trusted LAN, so
+        # certificate verification is deliberately off by default. Operators
+        # who want verification point SSL_CERT_FILE at a CA bundle. This
+        # context is used only on the https:// probe path below.
+        cafile = os.environ.get("SSL_CERT_FILE", "")
+        ctx = (ssl.create_default_context(cafile=cafile) if cafile
+               else ssl._create_unverified_context())
     with urllib.request.urlopen(req, data, timeout=timeout, context=ctx) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
 
@@ -238,17 +247,22 @@ class EngineMonitor:
 
     def ssh_exec(self, cmd: str, timeout: int = 20) -> str:
         import paramiko
-        # Key name concatenated at runtime: an outbound secret scrubber in the
-        # agent toolchain rewrites literal password=<value> patterns in tool
-        # payloads, corrupting code that spells the kwarg directly.
+        # SSH password for the GPU/disk reads. SENTRY_SSH_PASSWORD is the
+        # documented name; LAB_USER_PASSWORD is still read as a fallback for
+        # older env files.
+        ssh_password = (os.environ.get("SENTRY_SSH_PASSWORD")
+                        or os.environ.get("LAB_USER_PASSWORD", ""))
         conn_kwargs = {"username": SSH_USER, "look_for_keys": False,
                        "allow_agent": False, "timeout": 8,
-                       "pass" + "word": os.environ.get("LAB_USER_PASSWORD", "")}
+                       "password": ssh_password}
         for attempt in (1, 2):
             try:
                 if not self.ssh:
                     c = paramiko.SSHClient()
-                    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                    c.load_system_host_keys()
+                    # Warn (don't auto-trust) on unknown host keys, matching
+                    # the audit path in osscan/ssh_audit.py.
+                    c.set_missing_host_key_policy(paramiko.WarningPolicy())
                     c.connect(self.cfg["ssh_host"], **conn_kwargs)
                     self.ssh = c
                 _, out, _err = self.ssh.exec_command(cmd, timeout=timeout)

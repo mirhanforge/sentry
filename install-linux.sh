@@ -42,7 +42,8 @@ echo ""
 # ---------- 2. create the environment ----------
 if [ ! -d .venv ]; then
   echo "Creating your private Python environment (first run only)..."
-  if ! $PY -m venv .venv 2>/tmp/sentry_venv_err; then
+  VENV_ERR="$(mktemp)"
+  if ! $PY -m venv .venv 2>"$VENV_ERR"; then
     echo "Could not create the environment. This usually means the"
     echo "'venv' package is missing. Fix it with:"
     if have apt-get; then
@@ -50,9 +51,11 @@ if [ ! -d .venv ]; then
     elif have pacman; then
       echo "    (Arch: venv ships with python; re-run sudo pacman -Syu python)"
     fi
-    head -3 /tmp/sentry_venv_err 2>/dev/null
+    head -3 "$VENV_ERR" 2>/dev/null
+    rm -f "$VENV_ERR"
     read -r -p "Press Enter to close..."; exit 1
   fi
+  rm -f "$VENV_ERR"
 fi
 echo "Installing required components (a few minutes, needs internet)..."
 ./.venv/bin/pip install -q --upgrade pip
@@ -86,19 +89,31 @@ else
   printf "2) Port for the web UI (Enter = 8377): "
   read -r PORT
   case "$PORT" in ''|*[!0-9]*) PORT=8377;; esac
+  echo "3) Who should be able to reach the web UI?"
+  echo "   1) This machine only (recommended, default)"
+  echo "   2) The whole local network (0.0.0.0)"
+  printf "   Choice (Enter = 1): "
+  read -r BIND
+  case "$BIND" in
+    2) HOST=0.0.0.0 ;;
+    *) HOST=127.0.0.1 ;;
+  esac
   {
     echo "# Sentry settings (created by installer $(date +%F))"
     if [ -n "$KEY1" ]; then echo "SENTRY_MASTER_KEY=$KEY1"; fi
     echo "SENTRY_PORT=$PORT"
+    echo "SENTRY_HOST=$HOST"
   } > sentry.env
   chmod 600 sentry.env
   echo ""
   echo "Settings saved (and kept private)."
 fi
 
-# read back the port for the launcher/service
+# read back the port + bind address for the launcher/service
 PORT=$(grep -E '^SENTRY_PORT=' sentry.env 2>/dev/null | cut -d= -f2)
 [ -z "$PORT" ] && PORT=8377
+HOST=$(grep -E '^SENTRY_HOST=' sentry.env 2>/dev/null | cut -d= -f2)
+case "$HOST" in ''|*[!0-9a-fA-F.:]*) HOST=127.0.0.1 ;; esac
 
 # ---------- 4. optional systemd user service ----------
 echo ""
@@ -116,7 +131,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=$(pwd)
 EnvironmentFile=$(pwd)/sentry.env
-ExecStart=$(pwd)/.venv/bin/python sentry.py --host 0.0.0.0 --port $PORT
+ExecStart=$(pwd)/.venv/bin/python sentry.py --host $HOST --port $PORT
 Restart=always
 RestartSec=5
 

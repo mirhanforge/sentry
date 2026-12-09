@@ -32,7 +32,8 @@ from . import crossbench_proxy
 from .crossbench_proxy import router as crossbench_router
 
 BASE_DIR = Path(__file__).parent
-DATA_DIR = BASE_DIR.parent / "data"
+# SENTRY_DATA_DIR overrides the data location (tests use it to stay hermetic).
+DATA_DIR = Path(os.environ.get("SENTRY_DATA_DIR") or (BASE_DIR.parent / "data"))
 DATA_DIR.mkdir(exist_ok=True)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -51,6 +52,25 @@ cvecheck = CVEChecker(db)
 # -- user access: session secret + auth middleware ---------------------------
 SESSION_SECRET = auth.load_signing_key(DATA_DIR)
 crossbench_proxy.set_secret(SESSION_SECRET)
+
+# Server-side enforcement of the forced first-login password change: while a
+# user's row has must_change=1, everything except the remediation surface stays
+# closed. Allowed: the SPA shell (so the forced-change UI can load), /api/me
+# (the UI reads the flag from it), the user's own password-change route, and —
+# for admins, whose bootstrap account is the one case must_change is ever set —
+# the users list (the banner and "change my password" form live in that view).
+# /login, /logout, /api/health and static assets are already exempt above.
+_MUST_CHANGE_ALLOWED = {"/", "/index.html", "/api/me"}
+
+
+def _must_change_permitted(path: str, payload: dict) -> bool:
+    if path in _MUST_CHANGE_ALLOWED:
+        return True
+    if path == f"/api/users/{payload.get('u', '')}/password":
+        return True
+    if path == "/api/users" and payload.get("r") == "admin":
+        return True
+    return False
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -71,6 +91,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return RedirectResponse("/login", status_code=302)
         request.state.user = payload.get("u", "")
         request.state.role = payload.get("r", "user")
+        if not _must_change_permitted(path, payload):
+            user = db.user_get(payload.get("u", ""))
+            if user and user.get("must_change"):
+                return JSONResponse({"error": "password change required"},
+                                    status_code=403)
         return await call_next(request)
 
 
@@ -251,8 +276,9 @@ def delete_credential(cred_id: str):
 
 
 @app.post("/api/credentials/{cred_id}/test")
-def test_credential(cred_id: str, host: str = ""):
+def test_credential(request: Request, cred_id: str, host: str = ""):
     """Connectivity + auth test against a specific host (defaults to pattern/gateway guess)."""
+    _require_admin(request)  # stored-credential operations are admin-only
     from .osscan import ssh_audit, winrm_audit
 
     cred = db.get_cred(cred_id)

@@ -51,6 +51,15 @@ if not defined PYCMD (
       pause
       exit /b 1
     )
+    echo Verifying the Authenticode signature of the downloaded installer...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=Get-AuthenticodeSignature $env:TEMP\python-setup.exe; Write-Host signature-status $s.Status; if ($s.Status -ne 'Valid') { exit 1 }"
+    if errorlevel 1 (
+      echo The downloaded file did not pass Authenticode signature verification.
+      echo It will NOT be run. Check your network connection and try again, or
+      echo install Python yourself from https://www.python.org/downloads/
+      pause
+      exit /b 1
+    )
     echo Download complete. Running the Python installer - a window may
     echo appear briefly, this takes about a minute...
     start "" /wait "%TEMP%\python-setup.exe" /quiet PrependPath=1 Include_launcher=1
@@ -117,6 +126,13 @@ set "STT_PORT="
 set /p "STT_PORT=2) Port for the web UI (just press Enter for 8377): "
 if "%STT_PORT%"=="" set "STT_PORT=8377"
 echo %STT_PORT%| findstr /r "^[0-9][0-9]*$" >nul || set "STT_PORT=8377"
+echo 3) Who should be able to reach the web UI?
+echo    1) This PC only - recommended, default
+echo    2) The whole local network - 0.0.0.0
+set "STT_BIND="
+set /p "STT_BIND=   Choice (Enter = 1): "
+set "STT_HOST=127.0.0.1"
+if "%STT_BIND%"=="2" set "STT_HOST=0.0.0.0"
 REM write sentry.env through Python so passphrases with symbols survive
 .venv\Scripts\python.exe scripts\write_sentry_env.py
 if errorlevel 1 (echo Could not save settings. & pause & exit /b 1)
@@ -134,9 +150,18 @@ if errorlevel 2 (
   pause
   exit /b 0
 )
-set "SENTRY_PORT=%STT_PORT%"
-echo Starting... a browser will open at https://localhost:%SENTRY_PORT% shortly.
+REM Launch with the settings just written (or the existing sentry.env)
+set "STT_PORT="
+set "STT_HOST="
+if exist sentry.env for /f "usebackq tokens=1,* delims== eol=#" %%a in ("sentry.env") do (
+  if /i "%%a"=="SENTRY_PORT" set "STT_PORT=%%b"
+  if /i "%%a"=="SENTRY_HOST" set "STT_HOST=%%b"
+)
+if not defined STT_PORT set "STT_PORT=8377"
+if not defined STT_HOST set "STT_HOST=127.0.0.1"
+echo %STT_HOST%| findstr /r "^[0-9A-Fa-f.:][0-9A-Fa-f.:]*$" >nul 2>nul || set "STT_HOST=127.0.0.1"
+echo Starting... a browser will open at https://localhost:%STT_PORT% shortly.
 echo (Self-signed certificate - the browser warning is expected; accept it.)
-start "" /b cmd /c "timeout /t 5 >nul & start https://localhost:%SENTRY_PORT%"
-.venv\Scripts\python.exe sentry.py --host 0.0.0.0 --port %SENTRY_PORT%
+start "" /b cmd /c "timeout /t 5 >nul & start https://localhost:%STT_PORT%"
+.venv\Scripts\python.exe sentry.py --host %STT_HOST% --port %STT_PORT%
 pause

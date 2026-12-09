@@ -1,0 +1,24 @@
+# Keep the build context clean — `COPY . .` in the Dockerfile must not bake
+# dev/test artifacts, local runtime state, or secret-bearing files into the
+# image. Mirrors .gitignore plus the review findings (L3).
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.db
+*.sqlite
+*.sqlite3
+data
+sentry.env
+.env
+*.log
+tests
+demo
+crossbench/node_modules
+crossbench/server/node_modules
+crossbench/client/node_modules
+crossbench/server/data
+crossbench/dist
+sentry_report_*.html

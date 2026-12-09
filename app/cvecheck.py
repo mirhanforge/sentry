@@ -372,9 +372,11 @@ class CVEChecker:
             for key in keys:
                 name, version, eco = key
                 fid = hashlib.sha1(
-                    f"{vid}|{eco}|{name}|{version}".encode()).hexdigest()[:16]
+                    f"{vid}|{eco}|{name}|{version}".encode(),
+                    usedforsecurity=False).hexdigest()[:16]
                 chash = hashlib.sha1(
-                    f"{sev}|{fixed}|{text}".encode()).hexdigest()[:16]
+                    f"{sev}|{fixed}|{text}".encode(),
+                    usedforsecurity=False).hexdigest()[:16]
                 is_new, is_updated = self.db.cve_upsert_finding(
                     fid, vid, aliases, eco, name, version,
                     queries[key]["systems"], sev, fixed, text, published, chash)

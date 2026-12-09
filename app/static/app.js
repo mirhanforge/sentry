@@ -438,6 +438,11 @@ async function loadCredView() {
 }
 
 async function testCred(id) {
+  if (!(me && me.role === "admin")) {
+    $("#cred-msg").className = "err";
+    $("#cred-msg").textContent = "only admins can test stored credentials";
+    return;
+  }
   const host = $("#c-testhost").value.trim();
   $("#cred-msg").className = "err";
   if (!host) { $("#cred-msg").textContent = "enter a target host next to the Test button first"; return; }
@@ -451,6 +456,7 @@ async function testCred(id) {
 
 function credTable(creds) {
   if (!creds.length) return `<p class="muted">No credentials yet.</p>`;
+  const canTest = !!(me && me.role === "admin");
   return `<table><tr><th>Name</th><th>Type</th><th>User</th><th>Port</th><th>Host pattern</th><th>Created</th><th></th></tr>` +
     creds.map((c) => `<tr>
       <td>${esc(c.name)}</td>
@@ -458,7 +464,7 @@ function credTable(creds) {
       <td>${esc(c.username)}</td><td>${c.port}</td>
       <td class="muted">${esc(c.host_pattern || "all hosts")}</td>
       <td class="muted">${fmtTime(c.created_at)}</td>
-      <td><button class="btn small" data-ctest="${esc(c.id)}">Test</button>
+      <td>${canTest ? `<button class="btn small" data-ctest="${esc(c.id)}">Test</button>` : ""}
           <button class="btn small danger" data-cdel="${esc(c.id)}">✕</button></td></tr>`).join("") + "</table>";
 }
 

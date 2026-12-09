@@ -183,8 +183,8 @@ binding text.
 ### Platform installers (easiest)
 
 - **Linux:** `bash install-linux.sh` — finds or installs Python 3.12+, creates
-  the venv, asks for your credential-encryption passphrase and port, and can
-  register a systemd user service.
+  the venv, asks for your credential-encryption passphrase, port and bind
+  address (loopback-only by default), and can register a systemd user service.
 - **Windows:** double-click `install-windows.bat` — the same flow, including
   automatic Python installation when needed.
 
@@ -212,12 +212,24 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 On first start Sentry generates a self-signed TLS certificate (browser will
 warn once — accept it, or point `SENTRY_SSL_CERT`/`SENTRY_SSL_KEY` at real
 certs) and bootstraps the admin account with **admin / admin**, forcing a
-password change on first login.
+password change on first login — the server refuses every API call except the
+password-change route until that happens.
+
+Two things to know about the login posture: sessions are stateless signed
+cookies, so changing a password does **not** revoke sessions already minted
+with the old one (they expire on their own after 7 days — log out wherever
+you want them gone); and there is no login lockout — PBKDF2 at 200k
+iterations makes each guess expensive, but a determined attacker can keep
+trying, so keep the instance on loopback (the default) or behind your own
+reverse proxy.
 
 Open the UI, click **New Scan**, enter targets (e.g. `scanme.nmap.org`) and
 run. The API is documented at `/docs` (FastAPI OpenAPI).
 
-CLI options: `--host 0.0.0.0 --port 8377 --reload`.
+CLI options: `--host` (default `127.0.0.1` — pass `0.0.0.0` to expose on the
+local network), `--port`, `--reload`. The start scripts and installer read
+`SENTRY_HOST` from `sentry.env` the same way (loopback by default; the
+installer asks about it during setup).
 
 ### Credentialed scans (SSH / WinRM)
 
@@ -353,7 +365,11 @@ registry; nothing ships pre-configured. Engine ports are auto-discovered
 types). Secrets — engine API keys, PVE token, SSH password — are read only
 from environment variables (e.g. a systemd drop-in or `EnvironmentFile`),
 never from the UI. Optional overrides: `SENTRY_LLM_ENGINES` (JSON file),
-`SENTRY_PVE_URL`, `SENTRY_PVE_TOKEN`, `SENTRY_SSH_USER`.
+`SENTRY_PVE_URL`, `SENTRY_PVE_TOKEN`, `SENTRY_SSH_USER`, `SENTRY_SSH_PASSWORD`.
+HTTPS probes (engine or PVE endpoints configured with `https://`) skip
+certificate verification by default — the typical case is a self-signed cert
+on a trusted LAN; point `SSL_CERT_FILE` at a CA bundle if you want them
+verified.
 Note: PVE 9.2 returns 501 for `/stats` and rejects `timeframe=minute` —
 rrddata is queried with `timeframe=hour` (60 s samples).
 
@@ -370,6 +386,9 @@ rrddata is queried with `timeframe=hour` (60 s samples).
 | `SENTRY_LLM_ENGINES` | JSON file seeding the inference-engine registry |
 | `SENTRY_PVE_URL` / `SENTRY_PVE_TOKEN` | Proxmox VE API (optional, for VM metrics on engine hosts) |
 | `SENTRY_SSH_USER` | default SSH user for credentialed host actions (default `monitor`) |
+| `SENTRY_SSH_PASSWORD` | SSH password for engine GPU/disk reads (llmmon) |
+| `SENTRY_HOST` | bind address for the start scripts / installer (default `127.0.0.1`; `0.0.0.0` exposes on the local network) |
+| `SSL_CERT_FILE` | CA bundle for verifying `https://` engine/PVE status probes (default: verification off for self-signed LAN endpoints) |
 | `SENTRY_MASTER_KEY` | passphrase encrypting stored SSH/WinRM credentials at rest (unset → generated key file in `data/`) |
 | `SENTRY_CROSSBENCH_ORIGIN` | CrossBench server origin for the `/crossbench/` proxy (default `http://127.0.0.1:4000`) |
 | `CB_HOST` / `CB_PORT` | CrossBench bind (default `127.0.0.1:4000`; use `0.0.0.0` inside containers) |
